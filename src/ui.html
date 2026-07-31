@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReceiptRadar — stop typing receipts into spreadsheets</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --panel-2: #fbfbfc;
+    --line: #e3e6ea;
+    --ink: #16191f;
+    --ink-2: #5a6472;
+    --ink-3: #8b95a3;
+    --accent: #d97706;
+    --accent-ink: #ffffff;
+    --accent-soft: #fff5e6;
+    --good: #16794a;
+    --warn: #b45309;
+    --bad: #b4232c;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(16,25,31,.05), 0 8px 24px rgba(16,25,31,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1116;
+      --panel: #161b22;
+      --panel-2: #1b2129;
+      --line: #2a323d;
+      --ink: #e8ecf1;
+      --ink-2: #9aa5b4;
+      --ink-3: #6e7a8a;
+      --accent: #f59e0b;
+      --accent-ink: #1a1205;
+      --accent-soft: #2a1f0c;
+      --good: #4ade80;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 80px; }
+
+  header.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 11px; flex: none;
+    background: linear-gradient(140deg, var(--accent), #ea580c);
+    display: grid; place-items: center; font-size: 19px;
+  }
+  h1 { font-size: 21px; margin: 0; letter-spacing: -.02em; }
+  .tagline { color: var(--ink-2); font-size: 13.5px; margin: 0; }
+  .badge {
+    margin-left: auto; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px;
+    background: var(--panel);
+  }
+
+  .lede {
+    margin: 18px 0 22px; padding: 14px 16px; border-left: 3px solid var(--accent);
+    background: var(--accent-soft); border-radius: 0 10px 10px 0; color: var(--ink);
+    font-size: 14px;
+  }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+
+  /* ---- dropzone ---- */
+  #drop {
+    padding: 34px 20px; text-align: center; cursor: pointer;
+    border: 2px dashed var(--line); border-radius: var(--radius);
+    background: var(--panel); transition: border-color .15s, background .15s;
+  }
+  #drop:hover, #drop.hot { border-color: var(--accent); background: var(--accent-soft); }
+  #drop .big { font-size: 30px; line-height: 1; }
+  #drop .t { font-weight: 600; margin-top: 10px; }
+  #drop .s { color: var(--ink-2); font-size: 13px; margin-top: 4px; }
+  input[type=file] { display: none; }
+
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 14px 0 0; }
+  label.fld { font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 7px; }
+  select, button {
+    font: inherit; font-size: 13.5px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); padding: 8px 12px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary:hover:not(:disabled) { filter: brightness(1.06); }
+  .spacer { flex: 1 1 auto; }
+
+  /* ---- queue ---- */
+  #queue { margin-top: 14px; display: grid; gap: 8px; }
+  .job {
+    display: flex; align-items: center; gap: 11px; padding: 11px 14px;
+    border: 1px solid var(--line); border-radius: 11px; background: var(--panel-2); font-size: 13.5px;
+  }
+  .job .name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job .state { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .job.err { border-color: var(--bad); }
+  .job.err .state { color: var(--bad); }
+  .job.ok .state { color: var(--good); }
+  .spin {
+    width: 14px; height: 14px; border-radius: 50%; flex: none;
+    border: 2px solid var(--line); border-top-color: var(--accent);
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---- stats ---- */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 26px 0 0; }
+  .stat { padding: 15px 17px; }
+  .stat .k { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); }
+  .stat .v { font-size: 23px; font-weight: 650; letter-spacing: -.02em; margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .stat .sub { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+
+  h2 { font-size: 15px; margin: 32px 0 12px; letter-spacing: -.01em; }
+  h2 .muted { color: var(--ink-3); font-weight: 400; }
+
+  /* ---- category bars ---- */
+  .cats { padding: 16px 18px; display: grid; gap: 11px; }
+  .cat { display: grid; grid-template-columns: 108px 1fr auto; gap: 12px; align-items: center; font-size: 13.5px; }
+  .bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+  .cat .amt { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+
+  /* ---- table ---- */
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vendor { font-weight: 600; }
+  .pill {
+    display: inline-block; font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2); white-space: nowrap;
+  }
+  .conf-low { color: var(--bad); border-color: var(--bad); }
+  .conf-medium { color: var(--warn); border-color: var(--warn); }
+  .conf-high { color: var(--good); border-color: var(--good); }
+  .note { color: var(--ink-3); font-size: 12.5px; margin-top: 3px; }
+  .items { margin: 6px 0 0; padding-left: 16px; color: var(--ink-2); font-size: 12.5px; }
+  button.link {
+    border: 0; background: none; color: var(--ink-3); padding: 2px 6px; font-size: 16px; line-height: 1;
+  }
+  button.link:hover { color: var(--bad); }
+  .empty { padding: 34px 20px; text-align: center; color: var(--ink-2); font-size: 13.5px; }
+
+  footer { margin-top: 40px; color: var(--ink-3); font-size: 12.5px; text-align: center; line-height: 1.7; }
+  footer code { background: var(--panel); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); }
+  .banner { margin-top: 16px; padding: 12px 15px; border-radius: 11px; font-size: 13.5px; border: 1px solid var(--bad); color: var(--bad); background: var(--panel); display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="logo">🧾</div>
+    <div>
+      <h1>ReceiptRadar</h1>
+      <p class="tagline">Photograph a receipt. Get a categorised expense row. Never open a spreadsheet again.</p>
+    </div>
+    <span class="badge" id="modelBadge">loading…</span>
+  </header>
+
+  <div class="lede">
+    <strong>The annoying task:</strong> at the end of every week I have a wad of paper receipts and a
+    spreadsheet that needs vendor, date, amount and category typed in by hand. This app does that
+    typing — Amazon Textract reads the photo, the row lands in DynamoDB, and the month exports as CSV.
+  </div>
+
+  <div id="drop">
+    <div class="big">📸</div>
+    <div class="t">Drop receipt photos here, or click to choose</div>
+    <div class="s">JPEG / PNG / HEIC · multiple files fine · resized in your browser before upload</div>
+  </div>
+  <input type="file" id="file" accept="image/*" multiple>
+
+  <div class="controls">
+    <label class="fld">Currency hint
+      <select id="cur">
+        <option value="">Auto-detect</option>
+        <option value="PKR">PKR — Rupee</option>
+        <option value="USD">USD — Dollar</option>
+        <option value="EUR">EUR — Euro</option>
+        <option value="GBP">GBP — Pound</option>
+        <option value="AED">AED — Dirham</option>
+        <option value="INR">INR — Rupee</option>
+        <option value="SAR">SAR — Riyal</option>
+      </select>
+    </label>
+    <label class="fld">Date order
+      <select id="dayFirst" title="How to read 07/08/2026 when the receipt gives no other clue">
+        <option value="1">Day first — 07/08 = 7 Aug</option>
+        <option value="0">Month first — 07/08 = 8 Jul</option>
+      </select>
+    </label>
+    <label class="fld">Month
+      <select id="month"><option value="">All time</option></select>
+    </label>
+    <span class="spacer"></span>
+    <button id="refresh">Refresh</button>
+    <button id="export" class="primary">Export CSV</button>
+  </div>
+
+  <div class="banner" id="banner"></div>
+  <div id="queue"></div>
+
+  <div class="stats" id="stats"></div>
+
+  <h2>Where the money went <span class="muted" id="catScope"></span></h2>
+  <div class="panel cats" id="cats"></div>
+
+  <h2>Receipts</h2>
+  <div class="panel tablewrap" id="tablewrap"></div>
+
+  <footer>
+    Serverless on AWS — Lambda Function URL · Amazon Textract AnalyzeExpense · Amazon S3 · Amazon DynamoDB<br>
+    Your receipts are scoped to a random browser ID stored in <code>localStorage</code>. No sign-in, so
+    treat this as a demo, not a vault.
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---- identity: a random per-browser id, no auth for a weekend build ----
+  var USER_KEY = 'receiptradar.uid';
+  var uid = localStorage.getItem(USER_KEY);
+  if (!uid || !/^[A-Za-z0-9_-]{8,64}$/.test(uid)) {
+    uid = 'u' + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : String(Date.now()) + Math.random().toString(36).slice(2));
+    uid = uid.slice(0, 40);
+    localStorage.setItem(USER_KEY, uid);
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var receipts = [];
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ 'x-rr-user': uid }, opts.headers || {});
+    return fetch(path, opts).then(function (r) {
+      if (opts.raw) return r;
+      return r.json().then(function (body) {
+        if (!r.ok) throw new Error(body && body.error ? body.error : 'HTTP ' + r.status);
+        return body;
+      });
+    });
+  }
+
+  function showBanner(msg) {
+    var b = $('banner');
+    b.textContent = msg;
+    b.style.display = msg ? 'block' : 'none';
+  }
+
+  // ---- image prep: shrink in the browser so uploads stay small and fast ----
+  var MAX_EDGE = 1400;
+  function prepareImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var scale = Math.min(1, MAX_EDGE / Math.max(img.width, img.height));
+        var w = Math.max(1, Math.round(img.width * scale));
+        var h = Math.max(1, Math.round(img.height * scale));
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        var ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, w, h);
+        var quality = 0.82;
+        var dataUrl = c.toDataURL('image/jpeg', quality);
+        // Step the quality down until the base64 payload is comfortably under
+        // the 6 MB Lambda Function URL request limit.
+        while (dataUrl.length > 4000000 && quality > 0.4) {
+          quality -= 0.12;
+          dataUrl = c.toDataURL('image/jpeg', quality);
+        }
+        resolve({ base64: dataUrl.split(',')[1], width: w, height: h });
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('Could not decode that image. HEIC from an iPhone sometimes needs a JPEG export.'));
+      };
+      img.src = url;
+    });
+  }
+
+  // ---- upload queue ----
+  function addJob(name) {
+    var el = document.createElement('div');
+    el.className = 'job';
+    el.innerHTML = '<span class="spin"></span><span class="name"></span><span class="state">reading…</span>';
+    el.querySelector('.name').textContent = name;
+    $('queue').appendChild(el);
+    return {
+      set: function (state) { el.querySelector('.state').textContent = state; },
+      done: function (state) {
+        el.classList.add('ok');
+        el.querySelector('.spin').remove();
+        el.querySelector('.state').textContent = state;
+        setTimeout(function () { el.remove(); }, 4500);
+      },
+      fail: function (msg) {
+        el.classList.add('err');
+        el.querySelector('.spin').remove();
+        el.querySelector('.state').textContent = msg;
+      }
+    };
+  }
+
+  function money(n, cur) {
+    var v = Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return cur ? cur + ' ' + v : v;
+  }
+
+  async function uploadOne(file) {
+    var job = addJob(file.name || 'receipt.jpg');
+    try {
+      var prepped = await prepareImage(file);
+      job.set('reading with Textract…');
+      var res = await api('/api/extract', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: prepped.base64,
+          currencyHint: $('cur').value || undefined,
+          dayFirst: $('dayFirst').value === '1'
+        })
+      });
+      var r = res.receipt;
+      job.done(r.vendor + ' · ' + money(r.total, r.currency) + ' · ' + r.category);
+      receipts.unshift(r);
+      render();
+    } catch (err) {
+      job.fail(err.message || 'failed');
+    }
+  }
+
+  async function handleFiles(list) {
+    showBanner('');
+    var files = Array.prototype.slice.call(list).filter(function (f) { return f && f.size > 0; });
+    // Sequential on purpose: keeps Bedrock well under any throttling limit and
+    // makes the per-file status readable.
+    for (var i = 0; i < files.length; i++) {
+      await uploadOne(files[i]);
+    }
+  }
+
+  // ---- rendering ----
+  function visible() {
+    var m = $('month').value;
+    if (!m) return receipts;
+    return receipts.filter(function (r) { return String(r.purchaseDate || '').slice(0, 7) === m; });
+  }
+
+  function dominantCurrency(rows) {
+    var tally = {};
+    rows.forEach(function (r) { if (r.currency) tally[r.currency] = (tally[r.currency] || 0) + 1; });
+    var best = '', n = 0;
+    Object.keys(tally).forEach(function (k) { if (tally[k] > n) { n = tally[k]; best = k; } });
+    return best;
+  }
+
+  function renderMonthOptions() {
+    var sel = $('month');
+    var prev = sel.value;
+    var months = {};
+    receipts.forEach(function (r) {
+      var m = String(r.purchaseDate || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(m)) months[m] = true;
+    });
+    var keys = Object.keys(months).sort().reverse();
+    sel.innerHTML = '<option value="">All time</option>' + keys.map(function (m) {
+      var d = new Date(m + '-01T00:00:00Z');
+      var label = d.toLocaleString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      return '<option value="' + m + '">' + label + '</option>';
+    }).join('');
+    sel.value = keys.indexOf(prev) >= 0 ? prev : '';
+  }
+
+  function renderStats(rows) {
+    var cur = dominantCurrency(rows);
+    var total = rows.reduce(function (a, r) { return a + Number(r.total || 0); }, 0);
+    var tax = rows.reduce(function (a, r) { return a + Number(r.taxAmount || 0); }, 0);
+    var byCat = {};
+    rows.forEach(function (r) { byCat[r.category] = (byCat[r.category] || 0) + Number(r.total || 0); });
+    var top = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; })[0];
+    var needsCheck = rows.filter(function (r) { return r.confidence === 'low' || Number(r.total) === 0; }).length;
+
+    var cards = [
+      { k: 'Total captured', v: money(total, cur), sub: rows.length + ' receipt' + (rows.length === 1 ? '' : 's') },
+      { k: 'Biggest category', v: top || '—', sub: top ? money(byCat[top], cur) : 'nothing yet' },
+      { k: 'Tax / VAT found', v: money(tax, cur), sub: 'summed from the receipts' },
+      { k: 'Needs a human', v: String(needsCheck), sub: needsCheck ? 'low confidence or zero total' : 'all clean' }
+    ];
+    $('stats').innerHTML = cards.map(function (c) {
+      return '<div class="panel stat"><div class="k">' + c.k + '</div><div class="v">' + esc(c.v) +
+        '</div><div class="sub">' + esc(c.sub) + '</div></div>';
+    }).join('');
+  }
+
+  function renderCats(rows) {
+    var cur = dominantCurrency(rows);
+    var byCat = {};
+    rows.forEach(function (r) { byCat[r.category] = (byCat[r.category] || 0) + Number(r.total || 0); });
+    var keys = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
+    if (!keys.length) {
+      $('cats').innerHTML = '<div class="empty">Upload a receipt and the breakdown appears here.</div>';
+      return;
+    }
+    var max = byCat[keys[0]] || 1;
+    $('cats').innerHTML = keys.map(function (k) {
+      var pct = Math.max(2, Math.round((byCat[k] / max) * 100));
+      return '<div class="cat"><span>' + esc(k) + '</span><span class="bar"><i style="width:' + pct +
+        '%"></i></span><span class="amt">' + esc(money(byCat[k], cur)) + '</span></div>';
+    }).join('');
+  }
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function renderTable(rows) {
+    if (!rows.length) {
+      $('tablewrap').innerHTML = '<div class="empty">No receipts yet for this period.</div>';
+      return;
+    }
+    var body = rows.map(function (r) {
+      var items = Array.isArray(r.lineItems) && r.lineItems.length
+        ? '<ul class="items">' + r.lineItems.slice(0, 6).map(function (li) {
+            return '<li>' + esc(li.description) + ' — ' + esc(money(li.amount, '')) + '</li>';
+          }).join('') + (r.lineItems.length > 6 ? '<li>+' + (r.lineItems.length - 6) + ' more</li>' : '') + '</ul>'
+        : '';
+      return '<tr>' +
+        '<td class="num">' + esc(r.purchaseDate) + '</td>' +
+        '<td><span class="vendor">' + esc(r.vendor) + '</span>' +
+          (r.notes ? '<div class="note">' + esc(r.notes) + '</div>' : '') + items + '</td>' +
+        '<td><span class="pill">' + esc(r.category) + '</span></td>' +
+        '<td class="num">' + esc(money(r.total, r.currency)) + '</td>' +
+        '<td><span class="pill conf-' + esc(r.confidence) + '">' + esc(r.confidence) + '</span></td>' +
+        '<td class="num"><button class="link" data-del="' + esc(r.receiptId) + '" title="Delete">×</button></td>' +
+        '</tr>';
+    }).join('');
+
+    $('tablewrap').innerHTML =
+      '<table><thead><tr><th>Date</th><th>Vendor &amp; items</th><th>Category</th>' +
+      '<th style="text-align:right">Total</th><th>Read</th><th></th></tr></thead><tbody>' + body + '</tbody></table>';
+
+    Array.prototype.forEach.call($('tablewrap').querySelectorAll('[data-del]'), function (btn) {
+      btn.addEventListener('click', function () { del(btn.getAttribute('data-del')); });
+    });
+  }
+
+  function render() {
+    renderMonthOptions();
+    var rows = visible();
+    $('catScope').textContent = $('month').value ? '' : '· all time';
+    renderStats(rows);
+    renderCats(rows);
+    renderTable(rows);
+  }
+
+  async function del(receiptId) {
+    try {
+      await api('/api/delete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ receiptId: receiptId })
+      });
+      receipts = receipts.filter(function (r) { return r.receiptId !== receiptId; });
+      render();
+    } catch (err) {
+      showBanner('Delete failed: ' + err.message);
+    }
+  }
+
+  async function load() {
+    try {
+      var res = await api('/api/list');
+      receipts = res.receipts || [];
+      render();
+    } catch (err) {
+      showBanner('Could not load receipts: ' + err.message);
+    }
+  }
+
+  async function exportCsv() {
+    try {
+      var res = await api('/api/export', { raw: true });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var blob = await res.blob();
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'receiptradar-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    } catch (err) {
+      showBanner('Export failed: ' + err.message);
+    }
+  }
+
+  // ---- wiring ----
+  $('drop').addEventListener('click', function () { $('file').click(); });
+  $('file').addEventListener('change', function (e) { handleFiles(e.target.files); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    $('drop').addEventListener(ev, function (e) { e.preventDefault(); $('drop').classList.add('hot'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    $('drop').addEventListener(ev, function (e) { e.preventDefault(); $('drop').classList.remove('hot'); });
+  });
+  $('drop').addEventListener('drop', function (e) {
+    if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+  });
+  $('month').addEventListener('change', render);
+  $('refresh').addEventListener('click', load);
+  $('export').addEventListener('click', exportCsv);
+
+  fetch('/api/health').then(function (r) { return r.json(); }).then(function (h) {
+    $('modelBadge').textContent = 'Textract · ' + h.region;
+  }).catch(function () { $('modelBadge').textContent = 'offline'; });
+
+  load();
+})();
+</script>
+</body>
+</html>

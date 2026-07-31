@@ -1,0 +1,408 @@
+{
+  "ExpenseDocuments": [
+    {
+      "ExpenseIndex": 1,
+      "SummaryFields": [
+        {
+          "Type": {
+            "Text": "NAME",
+            "Confidence": 99.67027282714844
+          },
+          "ValueDetection": {
+            "Text": "AL-FATAH SUPERSTORE",
+            "Confidence": 99.6694564819336
+          },
+          "PageNumber": 1,
+          "GroupProperties": [
+            {
+              "Types": [
+                "VENDOR"
+              ],
+              "Id": "33a4aaca-9fc0-4581-8cb2-ae3e8e571338"
+            }
+          ]
+        },
+        {
+          "Type": {
+            "Text": "INVOICE_RECEIPT_DATE",
+            "Confidence": 99.99464416503906
+          },
+          "LabelDetection": {
+            "Text": "Date:",
+            "Confidence": 99.98355865478516
+          },
+          "ValueDetection": {
+            "Text": "26/07/2026",
+            "Confidence": 99.99283599853516
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "INVOICE_RECEIPT_ID",
+            "Confidence": 99.95911407470703
+          },
+          "LabelDetection": {
+            "Text": "Invoice #:",
+            "Confidence": 99.93860626220703
+          },
+          "ValueDetection": {
+            "Text": "884213",
+            "Confidence": 99.95796966552734
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "SUBTOTAL",
+            "Confidence": 99.99982452392578
+          },
+          "LabelDetection": {
+            "Text": "Subtotal",
+            "Confidence": 99.99004364013672
+          },
+          "ValueDetection": {
+            "Text": "5050.00",
+            "Confidence": 99.99772644042969
+          },
+          "PageNumber": 1,
+          "Currency": {
+            "Code": "SEK"
+          }
+        },
+        {
+          "Type": {
+            "Text": "TAX",
+            "Confidence": 99.9871826171875
+          },
+          "LabelDetection": {
+            "Text": "GST 17%",
+            "Confidence": 99.98613739013672
+          },
+          "ValueDetection": {
+            "Text": "858.50",
+            "Confidence": 99.98592376708984
+          },
+          "PageNumber": 1,
+          "Currency": {
+            "Code": "SEK"
+          }
+        },
+        {
+          "Type": {
+            "Text": "TOTAL",
+            "Confidence": 99.99696350097656
+          },
+          "LabelDetection": {
+            "Text": "TOTAL",
+            "Confidence": 99.99462127685547
+          },
+          "ValueDetection": {
+            "Text": "PKR 5908.50",
+            "Confidence": 99.99581909179688
+          },
+          "PageNumber": 1,
+          "Currency": {
+            "Code": "SEK"
+          }
+        },
+        {
+          "Type": {
+            "Text": "VENDOR_NAME",
+            "Confidence": 99.67027282714844
+          },
+          "ValueDetection": {
+            "Text": "AL-FATAH SUPERSTORE",
+            "Confidence": 99.6694564819336
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "VENDOR_PHONE",
+            "Confidence": 99.97321319580078
+          },
+          "LabelDetection": {
+            "Text": "Tel:",
+            "Confidence": 99.962158203125
+          },
+          "ValueDetection": {
+            "Text": "042-35785544",
+            "Confidence": 99.97015380859375
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "OTHER",
+            "Confidence": 99.99573516845703
+          },
+          "LabelDetection": {
+            "Text": "Time:",
+            "Confidence": 99.9919204711914
+          },
+          "ValueDetection": {
+            "Text": "19: 42",
+            "Confidence": 99.99380493164062
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "OTHER",
+            "Confidence": 99.98938751220703
+          },
+          "LabelDetection": {
+            "Text": "Paid by:",
+            "Confidence": 99.98423767089844
+          },
+          "ValueDetection": {
+            "Text": "VISA CARD ****4417",
+            "Confidence": 99.5069808959961
+          },
+          "PageNumber": 1
+        }
+      ],
+      "LineItemGroups": [
+        {
+          "LineItemGroupIndex": 1,
+          "LineItems": [
+            {
+              "LineItemExpenseFields": [
+                {
+                  "Type": {
+                    "Text": "ITEM",
+                    "Confidence": 99.99978637695312
+                  },
+                  "ValueDetection": {
+                    "Text": "Milk Pak 1L x2",
+                    "Confidence": 99.98621368408203
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "PRICE",
+                    "Confidence": 100
+                  },
+                  "ValueDetection": {
+                    "Text": "420.00",
+                    "Confidence": 99.99917602539062
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "QUANTITY",
+                    "Confidence": 27.498111724853516
+                  },
+                  "ValueDetection": {
+                    "Text": "x2",
+                    "Confidence": 27.4869441986084
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "EXPENSE_ROW",
+                    "Confidence": 99.99987030029297
+                  },
+                  "ValueDetection": {
+                    "Text": "Milk Pak 1L x2 420.00",
+                    "Confidence": 99.98884582519531
+                  },
+                  "PageNumber": 1
+                }
+              ]
+            },
+            {
+              "LineItemExpenseFields": [
+                {
+                  "Type": {
+                    "Text": "ITEM",
+                    "Confidence": 99.99984741210938
+                  },
+                  "ValueDetection": {
+                    "Text": "Brown Bread",
+                    "Confidence": 99.99824523925781
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "PRICE",
+                    "Confidence": 99.9999771118164
+                  },
+                  "ValueDetection": {
+                    "Text": "180.00",
+                    "Confidence": 99.99749755859375
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "EXPENSE_ROW",
+                    "Confidence": 99.99976348876953
+                  },
+                  "ValueDetection": {
+                    "Text": "Brown Bread 180.00",
+                    "Confidence": 99.99786376953125
+                  },
+                  "PageNumber": 1
+                }
+              ]
+            },
+            {
+              "LineItemExpenseFields": [
+                {
+                  "Type": {
+                    "Text": "ITEM",
+                    "Confidence": 99.99996185302734
+                  },
+                  "ValueDetection": {
+                    "Text": "Eggs Dozen",
+                    "Confidence": 99.99893188476562
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "PRICE",
+                    "Confidence": 99.99998474121094
+                  },
+                  "ValueDetection": {
+                    "Text": "360.00",
+                    "Confidence": 99.99480438232422
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "EXPENSE_ROW",
+                    "Confidence": 99.99990844726562
+                  },
+                  "ValueDetection": {
+                    "Text": "Eggs Dozen 360.00",
+                    "Confidence": 99.99748992919922
+                  },
+                  "PageNumber": 1
+                }
+              ]
+            },
+            {
+              "LineItemExpenseFields": [
+                {
+                  "Type": {
+                    "Text": "ITEM",
+                    "Confidence": 99.99979400634766
+                  },
+                  "ValueDetection": {
+                    "Text": "Basmati Rice 5kg",
+                    "Confidence": 99.99765014648438
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "PRICE",
+                    "Confidence": 99.99998474121094
+                  },
+                  "ValueDetection": {
+                    "Text": "2150.00",
+                    "Confidence": 99.9918212890625
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "EXPENSE_ROW",
+                    "Confidence": 99.99989318847656
+                  },
+                  "ValueDetection": {
+                    "Text": "Basmati Rice 5kg 2150.00",
+                    "Confidence": 99.9962387084961
+                  },
+                  "PageNumber": 1
+                }
+              ]
+            },
+            {
+              "LineItemExpenseFields": [
+                {
+                  "Type": {
+                    "Text": "ITEM",
+                    "Confidence": 99.99983215332031
+                  },
+                  "ValueDetection": {
+                    "Text": "Cooking oil 3L",
+                    "Confidence": 99.997802734375
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "PRICE",
+                    "Confidence": 100
+                  },
+                  "ValueDetection": {
+                    "Text": "1290.00",
+                    "Confidence": 99.99322509765625
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "EXPENSE_ROW",
+                    "Confidence": 99.99991607666016
+                  },
+                  "ValueDetection": {
+                    "Text": "Cooking oil 3L 1290.00",
+                    "Confidence": 99.99669647216797
+                  },
+                  "PageNumber": 1
+                }
+              ]
+            },
+            {
+              "LineItemExpenseFields": [
+                {
+                  "Type": {
+                    "Text": "ITEM",
+                    "Confidence": 99.99995422363281
+                  },
+                  "ValueDetection": {
+                    "Text": "Tea Bags 100pc",
+                    "Confidence": 99.99664306640625
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "PRICE",
+                    "Confidence": 100
+                  },
+                  "ValueDetection": {
+                    "Text": "650.00",
+                    "Confidence": 99.9975357055664
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "EXPENSE_ROW",
+                    "Confidence": 99.99996185302734
+                  },
+                  "ValueDetection": {
+                    "Text": "650.00\nTea Bags 100pc",
+                    "Confidence": 99.99686431884766
+                  },
+                  "PageNumber": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

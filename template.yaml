@@ -1,0 +1,228 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  ReceiptRadar - a serverless receipt and expense sorter. One Lambda behind a
+  Function URL serves the UI and the API, Amazon Textract AnalyzeExpense reads
+  the receipt photo, S3 keeps the image, DynamoDB keeps the extracted row.
+
+Parameters:
+  CodeS3Bucket:
+    Type: String
+    Description: Bucket holding the packaged Lambda zip.
+  CodeS3Key:
+    Type: String
+    Description: Key of the packaged Lambda zip. Change it to ship new code.
+
+Resources:
+
+  # ---------------------------------------------------------------- storage
+
+  ReceiptsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub receiptradar-receipts-${AWS::AccountId}-${AWS::Region}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 3
+
+  ExpensesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ReceiptRadarExpenses
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: receiptId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        # receiptId is `<epoch-millis>-<uuid8>`, so a descending range query is
+        # already newest-first without a secondary index.
+        - AttributeName: receiptId
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+
+  # ---------------------------------------------------------------- compute
+
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: receiptradar-runtime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: Logs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:*
+              - Sid: ReceiptImages
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:DeleteObject
+                Resource: !Sub ${ReceiptsBucket.Arn}/receipts/*
+              - Sid: ExpenseRows
+                Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:Query
+                  - dynamodb:DeleteItem
+                Resource: !GetAtt ExpensesTable.Arn
+              - Sid: ReadReceipts
+                Effect: Allow
+                Action:
+                  - textract:AnalyzeExpense
+                # Textract has no resource-level permissions for this action.
+                # The blast radius is bounded by the S3 read grant above:
+                # Textract fetches the object using this role's credentials.
+                Resource: '*'
+
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: receiptradar-api
+      Description: Serves the ReceiptRadar UI and API, and reads receipts with Textract.
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Architectures:
+        - arm64
+      MemorySize: 1024
+      # AnalyzeExpense on a long receipt runs a few seconds; 60s is generous.
+      Timeout: 60
+      Role: !GetAtt FunctionRole.Arn
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Ref CodeS3Key
+      Environment:
+        Variables:
+          RECEIPTS_BUCKET: !Ref ReceiptsBucket
+          EXPENSES_TABLE: !Ref ExpensesTable
+          NODE_OPTIONS: --enable-source-maps
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ApiFunction}
+      RetentionInDays: 14
+
+  # An HTTP API rather than a Lambda Function URL. Function URLs were the
+  # first design and are a better fit on paper - one less service, HTTPS for
+  # free - but this account returns 403 on every Function URL invocation
+  # regardless of AuthType, resource policy, or CloudFront OAC signing. HTTP
+  # API's payload format 2.0 is byte-identical to the Function URL event shape,
+  # so the handler did not change by a single line.
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: receiptradar
+      Description: Front door for the ReceiptRadar UI and API.
+      ProtocolType: HTTP
+      # No CORS block needed - the UI is served from this same origin.
+
+  ApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt ApiFunction.Arn
+      PayloadFormatVersion: '2.0'
+      # 30s is the HTTP API ceiling. Textract answers in a few seconds; the
+      # Lambda's own 60s timeout is the backstop for a pathological receipt.
+      TimeoutInMillis: 30000
+
+  ApiRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      # One catch-all route: the Lambda does its own routing, which keeps the
+      # route table from having to mirror every endpoint.
+      RouteKey: $default
+      Target: !Sub integrations/${ApiIntegration}
+
+  ApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      # The $default stage keeps the stage name out of the URL and out of rawPath.
+      StageName: $default
+      AutoDeploy: true
+
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: ReceiptRadar
+        HttpVersion: http2and3
+        PriceClass: PriceClass_All
+        DefaultCacheBehavior:
+          TargetOriginId: http-api
+          # Every route is either dynamic JSON or a per-user list, so nothing
+          # here is safely cacheable.
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+          # Forwards everything except Host. Host MUST be excluded: API Gateway
+          # routes on its own execute-api hostname and rejects the CloudFront one.
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+        Origins:
+          - Id: http-api
+            DomainName: !Sub ${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginReadTimeout: 60
+              OriginKeepaliveTimeout: 5
+
+Outputs:
+  AppUrl:
+    Description: Open this in a browser - it is the whole app.
+    Value: !Sub https://${Distribution.DomainName}/
+  ApiOriginUrl:
+    Description: The HTTP API directly, bypassing the CDN. Handy for curl.
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/
+  ReceiptsBucketName:
+    Value: !Ref ReceiptsBucket
+  ExpensesTableName:
+    Value: !Ref ExpensesTable
